@@ -6,11 +6,39 @@ set(SRC_DIR ../../../examples/${NAME})
 set(BASE_DIR ../../../base)
 set(EXTERNAL_DIR ../../../external)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14 -DVK_USE_PLATFORM_ANDROID_KHR -DVK_NO_PROTOTYPES")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -O0 -std=c++14 -DVK_USE_PLATFORM_ANDROID_KHR -DVK_NO_PROTOTYPES")
 
-file(GLOB EXAMPLE_SRC "${SRC_DIR}/*.cpp")
+file(GLOB EXAMPLE_SRC "${SRC_DIR}/ssao.cpp")
 
 add_library(native-lib SHARED ${EXAMPLE_SRC})
+#
+#add_library(VkLayer_vulkan_debug_layer SHARED
+#        "${SRC_DIR}/vulkan_layer.cpp"
+#)
+#
+#target_link_libraries(VkLayer_vulkan_debug_layer
+#        libbase
+#        android
+#        log
+#        )
+
+add_library(VkLayer_CallbackSwapchain
+        SHARED
+        "${SRC_DIR}/n/layer.h"
+        "${SRC_DIR}/n/layer.cpp"
+        "${SRC_DIR}/n/swapchain.h"
+        "${SRC_DIR}/n/swapchain.cpp"
+        "${SRC_DIR}/n/threading.h"
+        "${SRC_DIR}/n/callback_swapchain.h"
+        "${SRC_DIR}/n/callback_swapchain.cpp"
+        )
+
+target_link_libraries(VkLayer_CallbackSwapchain
+        libbase
+        android
+        log
+        )
+
 
 add_library(native-app-glue STATIC ${ANDROID_NDK}/sources/android/native_app_glue/android_native_app_glue.c)
 

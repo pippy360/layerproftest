@@ -6,6 +6,7 @@
 * This code is licensed under the MIT license (MIT) (http://opensource.org/licenses/MIT)
 */
 
+#include <dlfcn.h>
 #include "vulkanexamplebase.h"
 
 #if defined(VK_EXAMPLE_XCODE_GENERATED)
@@ -101,9 +102,9 @@ VkResult VulkanExampleBase::createInstance()
 
 	VkDebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCI{};
 	if (settings.validation) {
-		vks::debug::setupDebugingMessengerCreateInfo(debugUtilsMessengerCI);
-		debugUtilsMessengerCI.pNext = instanceCreateInfo.pNext;
-		instanceCreateInfo.pNext = &debugUtilsMessengerCI;
+//		vks::debug::setupDebugingMessengerCreateInfo(debugUtilsMessengerCI);
+//		debugUtilsMessengerCI.pNext = instanceCreateInfo.pNext;
+//		instanceCreateInfo.pNext = &debugUtilsMessengerCI;
 	}
 
 #if (defined(VK_USE_PLATFORM_IOS_MVK) || defined(VK_USE_PLATFORM_MACOS_MVK) || defined(VK_USE_PLATFORM_METAL_EXT)) && defined(VK_KHR_portability_enumeration)
@@ -117,7 +118,7 @@ VkResult VulkanExampleBase::createInstance()
 
 	// Enable the debug utils extension if available (e.g. when debugging tools are present)
 	if (settings.validation || std::find(supportedInstanceExtensions.begin(), supportedInstanceExtensions.end(), VK_EXT_DEBUG_UTILS_EXTENSION_NAME) != supportedInstanceExtensions.end()) {
-		instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		//instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 	}
 
 	if (instanceExtensions.size() > 0) {
@@ -127,28 +128,22 @@ VkResult VulkanExampleBase::createInstance()
 
 	// The VK_LAYER_KHRONOS_validation contains all current validation functionality.
 	// Note that on Android this layer requires at least NDK r20
-	const char* validationLayerName = "VK_LAYER_KHRONOS_validation";
-	if (settings.validation) {
-		// Check if this layer is available at instance level
-		uint32_t instanceLayerCount;
-		vkEnumerateInstanceLayerProperties(&instanceLayerCount, nullptr);
-		std::vector<VkLayerProperties> instanceLayerProperties(instanceLayerCount);
-		vkEnumerateInstanceLayerProperties(&instanceLayerCount, instanceLayerProperties.data());
-		bool validationLayerPresent = false;
-		for (VkLayerProperties& layer : instanceLayerProperties) {
-			if (strcmp(layer.layerName, validationLayerName) == 0) {
-				validationLayerPresent = true;
-				break;
-			}
-		}
-		if (validationLayerPresent) {
-			instanceCreateInfo.ppEnabledLayerNames = &validationLayerName;
-			instanceCreateInfo.enabledLayerCount = 1;
-		} else {
-			std::cerr << "Validation layer VK_LAYER_KHRONOS_validation not present, validation is disabled";
-		}
-	}
-	VkResult result = vkCreateInstance(&instanceCreateInfo, nullptr, &instance);
+    //const char* validationLayerName = "VK_LAYER_KHRONOS_validation";
+    const char* validationLayerName = "CallbackSwapchain";
+    LOGE("Tom doign validation layer stuff ");
+
+    // Check if this layer is available at instance level
+    uint32_t instanceLayerCount;
+    vkEnumerateInstanceLayerProperties(&instanceLayerCount, nullptr);
+    std::vector<VkLayerProperties> instanceLayerProperties(instanceLayerCount);
+    vkEnumerateInstanceLayerProperties(&instanceLayerCount, instanceLayerProperties.data());
+
+//    instanceCreateInfo.ppEnabledLayerNames = &validationLayerName;
+//    instanceCreateInfo.enabledLayerCount = 1;
+    LOGE("Tom calling creating instance ");
+
+    VkResult result = vkCreateInstance(&instanceCreateInfo, nullptr, &instance);
+    LOGE("Tom done create instnace");
 
 	// If the debug utils extension is present we set up debug functions, so samples can label objects for debugging
 	if (std::find(supportedInstanceExtensions.begin(), supportedInstanceExtensions.end(), VK_EXT_DEBUG_UTILS_EXTENSION_NAME) != supportedInstanceExtensions.end()) {
@@ -946,7 +941,7 @@ VulkanExampleBase::~VulkanExampleBase()
 
 	if (settings.validation)
 	{
-		vks::debug::freeDebugCallback(instance);
+		//vks::debug::freeDebugCallback(instance);
 	}
 
 	vkDestroyInstance(instance, nullptr);
@@ -998,7 +993,7 @@ bool VulkanExampleBase::initVulkan()
 	// Create the instance
 	VkResult result = createInstance();
 	if (result != VK_SUCCESS) {
-		vks::tools::exitFatal("Could not create Vulkan instance : \n" + vks::tools::errorString(result), result);
+		vks::tools::exitFatal("Tom: Could not create Vulkan instance : \n" + vks::tools::errorString(result), result);
 		return false;
 	}
 
@@ -1009,7 +1004,7 @@ bool VulkanExampleBase::initVulkan()
 	// If requested, we enable the default validation layers for debugging
 	if (settings.validation)
 	{
-		vks::debug::setupDebugging(instance);
+		//vks::debug::setupDebugging(instance);
 	}
 
 	// Physical device
