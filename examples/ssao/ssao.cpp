@@ -1199,6 +1199,15 @@ public:
 					}
 				}
 			}
+#if defined(__ANDROID__)
+			LOGI("Present Timing: supported=true, refreshDuration=%lld", (long long)refreshDurationNs);
+			LOGI("Present Timing: domainCount=%d", (int)timeDomainProps.timeDomainCount);
+			if (timeDomainFound) {
+				LOGI("Present Timing: Monotonic time domain ID found: %lld", (long long)monotonicTimeDomainId);
+			} else {
+				LOGW("Present Timing: Monotonic time domain ID NOT found!");
+			}
+#endif
 		}
 
 		prepared = true;
@@ -1223,11 +1232,25 @@ public:
 			if (prevDesiredPresentTime == 0) {
 				uint64_t curtime = getTimeInNanoseconds();
 				prevDesiredPresentTime = curtime + (targetIPD / 2);
+#if defined(__ANDROID__)
+				LOGI("Present Timing: first present. curtime=%lld, target=%lld", (long long)curtime, (long long)prevDesiredPresentTime);
+#endif
 			} else {
 				prevDesiredPresentTime += targetIPD;
 			}
 			
 			timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
+			
+#if defined(__ANDROID__)
+			static uint32_t frameCount = 0;
+			if (frameCount++ % 60 == 0) {
+				LOGI("Present Timing: frame %d, targetPresentTime=%lld, diff_from_now=%lld, domainId=%lld", 
+					frameCount, 
+					(long long)timingInfo.time.targetPresentTime, 
+					(long long)(timingInfo.time.targetPresentTime - getTimeInNanoseconds()),
+					(long long)monotonicTimeDomainId);
+			}
+#endif
 			
 			VkPresentTimingsInfoEXT timingsInfo{};
 			timingsInfo.sType = VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT;
