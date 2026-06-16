@@ -386,6 +386,21 @@ public:
 			enabledDeviceExtensions.push_back(VK_EXT_PRESENT_TIMING_EXTENSION_NAME);
 			enabledDeviceExtensions.push_back(VK_KHR_PRESENT_ID_2_EXTENSION_NAME);
 
+			// Query supported features
+			VkPhysicalDevicePresentTimingFeaturesEXT timingFeatures{};
+			timingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
+			
+			VkPhysicalDeviceFeatures2 features2{};
+			features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+			features2.pNext = &timingFeatures;
+			
+			vkGetPhysicalDeviceFeatures2(vulkanDevice->physicalDevice, &features2);
+
+#if defined(__ANDROID__)
+			LOGI("Present Timing: physical device supports timing=%d, absoluteTime=%d, relativeTime=%d",
+				timingFeatures.presentTiming, timingFeatures.presentAtAbsoluteTime, timingFeatures.presentAtRelativeTime);
+#endif
+
 			presentTimingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
 			presentTimingFeatures.presentTiming = VK_TRUE;
 			presentTimingFeatures.presentAtAbsoluteTime = VK_TRUE;
