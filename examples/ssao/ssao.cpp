@@ -276,6 +276,12 @@ public:
 		properties.sType = VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_PROPERTIES_EXT;
 
 		VkResult res = fpGetPastPresentationTimingEXT(device, &pastInfo, &properties);
+#if defined(__ANDROID__)
+		static int counter = 0;
+		if (counter++ % 60 == 0) {
+			LOGI("Present Timing Feedback: res=%d, count=%d", res, (int)properties.presentationTimingCount);
+		}
+#endif
 		if (res == VK_SUCCESS && properties.presentationTimingCount > 0) {
 			std::vector<VkPastPresentationTimingEXT> timings(properties.presentationTimingCount);
 			std::vector<std::vector<VkPresentStageTimeEXT>> stageTimings(properties.presentationTimingCount, std::vector<VkPresentStageTimeEXT>(8));
@@ -289,13 +295,26 @@ public:
 
 			res = fpGetPastPresentationTimingEXT(device, &pastInfo, &properties);
 			if (res == VK_SUCCESS) {
+#if defined(__ANDROID__)
+				LOGI("Present Timing Feedback: retrieved %d records successfully", (int)properties.presentationTimingCount);
+#endif
 				bool calibrate_next = false;
 				uint64_t last_actual = 0;
 				uint64_t last_present_id = 0;
 
 				for (uint32_t i = 0; i < properties.presentationTimingCount; i++) {
 					uint64_t actual = 0;
+#if defined(__ANDROID__)
+					LOGI("Present Timing Feedback: record[%d]: presentId=%lld, stageCount=%d", 
+						i, (long long)timings[i].presentId, timings[i].presentStageCount);
+#endif
 					for (uint32_t j = 0; j < timings[i].presentStageCount; j++) {
+#if defined(__ANDROID__)
+						if (timings[i].pPresentStages[j].stage != 0) {
+							LOGI("   stage[%d]: stageFlag=%d, time=%lld", 
+								j, (int)timings[i].pPresentStages[j].stage, (long long)timings[i].pPresentStages[j].time);
+						}
+#endif
 						if (timings[i].pPresentStages[j].stage & VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT) {
 							actual = timings[i].pPresentStages[j].time;
 							break;
