@@ -288,6 +288,9 @@ void VulkanSwapChain::create(uint32_t& width, uint32_t& height, bool vsync, bool
 
 	// Find the transformation of the surface
 	VkSurfaceTransformFlagsKHR preTransform;
+#if defined(__ANDROID__)
+	preTransform = surfCaps.currentTransform;
+#else
 	if (surfCaps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
 	{
 		// We prefer a non-rotated transform
@@ -297,6 +300,7 @@ void VulkanSwapChain::create(uint32_t& width, uint32_t& height, bool vsync, bool
 	{
 		preTransform = surfCaps.currentTransform;
 	}
+#endif
 
 	// Find a supported composite alpha format (not all devices support alpha opaque)
 	VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -407,6 +411,11 @@ VkResult VulkanSwapChain::queuePresent(VkQueue queue, uint32_t imageIndex, VkSem
 		presentInfo.waitSemaphoreCount = 1;
 	}
 	return vkQueuePresentKHR(queue, &presentInfo);
+}
+
+VkResult VulkanSwapChain::getSurfaceCaps(VkSurfaceCapabilitiesKHR* surfCaps)
+{
+	return vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, surfCaps);
 }
 
 

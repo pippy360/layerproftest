@@ -770,7 +770,22 @@ void VulkanExampleBase::submitFrame()
 	VkResult result = swapChain.queuePresent(queue, currentBuffer, semaphores.renderComplete);
 	// Recreate the swapchain if it's no longer compatible with the surface (OUT_OF_DATE) or no longer optimal for presentation (SUBOPTIMAL)
 	if ((result == VK_ERROR_OUT_OF_DATE_KHR) || (result == VK_SUBOPTIMAL_KHR)) {
-		windowResize();
+		bool sizeChanged = false;
+		if (result == VK_SUBOPTIMAL_KHR) {
+			VkSurfaceCapabilitiesKHR surfCaps;
+			if (swapChain.getSurfaceCaps(&surfCaps) == VK_SUCCESS) {
+				if (surfCaps.currentExtent.width != (uint32_t)-1) {
+					destWidth = surfCaps.currentExtent.width;
+					destHeight = surfCaps.currentExtent.height;
+				}
+				if (destWidth != width || destHeight != height) {
+					sizeChanged = true;
+				}
+			}
+		}
+		if (result == VK_ERROR_OUT_OF_DATE_KHR || sizeChanged) {
+			windowResize();
+		}
 		if (result == VK_ERROR_OUT_OF_DATE_KHR) {
 			return;
 		}

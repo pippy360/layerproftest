@@ -4,7 +4,7 @@ layout (binding = 0) uniform sampler2D samplerPositionDepth;
 layout (binding = 1) uniform sampler2D samplerNormal;
 layout (binding = 2) uniform sampler2D ssaoNoise;
 
-layout (constant_id = 0) const int SSAO_KERNEL_SIZE = 64;
+layout (constant_id = 0) const int SSAO_KERNEL_SIZE = 256;
 layout (constant_id = 1) const float SSAO_RADIUS = 0.5;
 
 layout (binding = 3) uniform UBOSSAOKernel
@@ -15,6 +15,10 @@ layout (binding = 3) uniform UBOSSAOKernel
 layout (binding = 4) uniform UBO 
 {
 	mat4 projection;
+	int ssao;
+	int ssaoOnly;
+	int ssaoBlur;
+	int sampleCount;
 } ubo;
 
 layout (location = 0) in vec2 inUV;
@@ -42,7 +46,7 @@ void main()
 	float occlusion = 0.0f;
 	// remove banding
 	const float bias = 0.025f;
-	for(int i = 0; i < SSAO_KERNEL_SIZE; i++)
+	for(int i = 0; i < ubo.sampleCount; i++)
 	{		
 		vec3 samplePos = TBN * uboSSAOKernel.samples[i].xyz; 
 		samplePos = fragPos + samplePos * SSAO_RADIUS; 
@@ -58,7 +62,7 @@ void main()
 		float rangeCheck = smoothstep(0.0f, 1.0f, SSAO_RADIUS / abs(fragPos.z - sampleDepth));
 		occlusion += (sampleDepth >= samplePos.z + bias ? 1.0f : 0.0f) * rangeCheck;           
 	}
-	occlusion = 1.0 - (occlusion / float(SSAO_KERNEL_SIZE));
+	occlusion = 1.0 - (occlusion / float(ubo.sampleCount));
 	
 	outFragColor = occlusion;
 }

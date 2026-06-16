@@ -9,7 +9,7 @@
 #include "vulkanexamplebase.h"
 #include "VulkanglTFModel.h"
 
-#define SSAO_KERNEL_SIZE 64
+#define SSAO_KERNEL_SIZE 256
 #define SSAO_RADIUS 0.3f
 
 // We use a smaller noise kernel size on Android due to lower computational power
@@ -38,6 +38,7 @@ public:
 		int32_t ssao = true;
 		int32_t ssaoOnly = false;
 		int32_t ssaoBlur = true;
+		int32_t sampleCount = 64;
 	} uboSSAOParams;
 
 	struct {
@@ -115,6 +116,7 @@ public:
 
 	// One sampler for the frame buffer color attachments
 	VkSampler colorSampler;
+	bool autoRotate = true;
 
 	VulkanExample() : VulkanExampleBase()
 	{
@@ -935,6 +937,9 @@ public:
 		if (!prepared) {
 			return;
 		}
+		if (autoRotate) {
+			camera.rotate(glm::vec3(0.0f, frameTimer * 50.0f, 0.0f));
+		}
 		updateUniformBufferMatrices();
 		updateUniformBufferSSAOParams();
 		draw();
@@ -946,6 +951,8 @@ public:
 			overlay->checkBox("Enable SSAO", &uboSSAOParams.ssao);
 			overlay->checkBox("SSAO blur", &uboSSAOParams.ssaoBlur);
 			overlay->checkBox("SSAO pass only", &uboSSAOParams.ssaoOnly);
+			overlay->sliderInt("Sample count", &uboSSAOParams.sampleCount, 1, SSAO_KERNEL_SIZE);
+			overlay->checkBox("Auto rotate camera", &autoRotate);
 		}
 	}
 };

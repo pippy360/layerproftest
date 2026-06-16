@@ -1,7 +1,16 @@
 android {
     applicationVariants.all { variant ->
-        variant.outputs.all {
-            outputFileName = "../../../../../bin/" + outputFileName
+        variant.outputs.all { output ->
+            def apkFile = output.outputFile
+            def copyTaskName = "copyApk${variant.name.capitalize()}"
+            
+            def copyTask = project.tasks.maybeCreate(copyTaskName, Copy)
+            copyTask.from(apkFile)
+            copyTask.into("${project.rootDir}/examples/bin")
+            
+            variant.assembleProvider.configure {
+                finalizedBy copyTask
+            }
         }
     }
 }

@@ -15,14 +15,19 @@ namespace vks
 	{
 #if defined(__ANDROID__)		
 		if (vks::android::screenDensity >= ACONFIGURATION_DENSITY_XXHIGH) {
-			scale = 3.5f;
+			scale = 3.5f * 3.0f;
 		}
 		else if (vks::android::screenDensity >= ACONFIGURATION_DENSITY_XHIGH) {
-			scale = 2.5f;
+			scale = 2.5f * 3.0f;
 		}
 		else if (vks::android::screenDensity >= ACONFIGURATION_DENSITY_HIGH) {
-			scale = 2.0f;
-		};
+			scale = 2.0f * 3.0f;
+		}
+		else {
+			scale = 1.0f * 3.0f;
+		}
+#else
+		scale = 3.0f;
 #endif
 
 		// Init ImGui
@@ -65,7 +70,7 @@ namespace vks
 		unsigned char* fontData;
 		int texWidth, texHeight;
 #if defined(__ANDROID__)
-		float scale = (float)vks::android::screenDensity / (float)ACONFIGURATION_DENSITY_MEDIUM;
+		float scale = 3.0f * (float)vks::android::screenDensity / (float)ACONFIGURATION_DENSITY_MEDIUM;
 		AAsset* asset = AAssetManager_open(androidApp->activity->assetManager, "Roboto-Medium.ttf", AASSET_MODE_STREAMING);
 		if (asset) {
 			size_t size = AAsset_getLength(asset);
