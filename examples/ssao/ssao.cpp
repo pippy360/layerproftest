@@ -112,6 +112,29 @@ typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimeDomainPropertiesEXT)(VkDevice
 typedef VkResult (VKAPI_PTR *PFN_vkGetPastPresentationTimingEXT)(VkDevice device, const VkPastPresentationTimingInfoEXT* pPastPresentationTimingInfo, VkPastPresentationTimingPropertiesEXT* pPastPresentationTimingProperties);
 #endif
 
+// Fallback definitions for VK_KHR_present_id2 if not in headers
+#ifndef VK_KHR_present_id2
+#define VK_KHR_present_id2 1
+#define VK_KHR_PRESENT_ID_2_SPEC_VERSION 1
+#define VK_KHR_PRESENT_ID_2_EXTENSION_NAME "VK_KHR_present_id2"
+
+#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR (VkStructureType)1000480000
+#define VK_STRUCTURE_TYPE_PRESENT_ID_2_KHR (VkStructureType)1000480001
+
+typedef struct VkPhysicalDevicePresentId2FeaturesKHR {
+    VkStructureType    sType;
+    void*              pNext;
+    VkBool32           presentId2;
+} VkPhysicalDevicePresentId2FeaturesKHR;
+
+typedef struct VkPresentId2KHR {
+    VkStructureType    sType;
+    const void*        pNext;
+    uint32_t           swapchainCount;
+    const uint64_t*    pPresentIds;
+} VkPresentId2KHR;
+#endif
+
 #define SSAO_KERNEL_SIZE 256
 #define SSAO_RADIUS 0.3f
 
@@ -225,7 +248,7 @@ public:
 	bool presentTimingCap = true;
 
 	VkPhysicalDevicePresentTimingFeaturesEXT presentTimingFeatures{};
-	VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures{};
+	VkPhysicalDevicePresentId2FeaturesKHR presentId2Features{};
 
 	PFN_vkGetSwapchainTimingPropertiesEXT fpGetSwapchainTimingPropertiesEXT{ nullptr };
 	PFN_vkGetPastPresentationTimingEXT fpGetPastPresentationTimingEXT{ nullptr };
@@ -358,21 +381,21 @@ public:
 	void getEnabledExtensions()
 	{
 		if (vulkanDevice->extensionSupported(VK_EXT_PRESENT_TIMING_EXTENSION_NAME) &&
-			vulkanDevice->extensionSupported(VK_KHR_PRESENT_ID_EXTENSION_NAME)) 
+			vulkanDevice->extensionSupported(VK_KHR_PRESENT_ID_2_EXTENSION_NAME)) 
 		{
 			enabledDeviceExtensions.push_back(VK_EXT_PRESENT_TIMING_EXTENSION_NAME);
-			enabledDeviceExtensions.push_back(VK_KHR_PRESENT_ID_EXTENSION_NAME);
+			enabledDeviceExtensions.push_back(VK_KHR_PRESENT_ID_2_EXTENSION_NAME);
 
 			presentTimingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
 			presentTimingFeatures.presentTiming = VK_TRUE;
 			presentTimingFeatures.presentAtAbsoluteTime = VK_TRUE;
 
-			presentIdFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
-			presentIdFeatures.presentId = VK_TRUE;
+			presentId2Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR;
+			presentId2Features.presentId2 = VK_TRUE;
 
 			presentTimingFeatures.pNext = deviceCreatepNextChain;
-			presentIdFeatures.pNext = &presentTimingFeatures;
-			deviceCreatepNextChain = &presentIdFeatures;
+			presentId2Features.pNext = &presentTimingFeatures;
+			deviceCreatepNextChain = &presentId2Features;
 			
 			presentTimingSupported = true;
 		}
@@ -1210,8 +1233,8 @@ public:
 			timingsInfo.swapchainCount = 1;
 			timingsInfo.pTimingInfos = &timingInfo;
 			
-			VkPresentIdKHR presentIdInfo{};
-			presentIdInfo.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+			VkPresentId2KHR presentIdInfo{};
+			presentIdInfo.sType = VK_STRUCTURE_TYPE_PRESENT_ID_2_KHR;
 			presentIdInfo.pNext = &timingsInfo;
 			presentIdInfo.swapchainCount = 1;
 			presentIdInfo.pPresentIds = &nextPresentId;
