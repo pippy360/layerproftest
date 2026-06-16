@@ -350,6 +350,7 @@ public:
 
 	VulkanExample() : VulkanExampleBase()
 	{
+		enabledInstanceExtensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
 		title = "Screen space ambient occlusion";
 		camera.type = Camera::CameraType::firstperson;
 #ifndef __ANDROID__
@@ -1214,6 +1215,9 @@ public:
 				presentTimingSupported = false;
 			}
 		}
+#if defined(__ANDROID__)
+		LOGI("Present Timing: presentTimingSupported status=%d", (int)presentTimingSupported);
+#endif
 
 		if (presentTimingSupported) {
 			uint64_t timingPropsCounter = 0;
