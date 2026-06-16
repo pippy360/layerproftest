@@ -94,7 +94,7 @@ public:
 	*
 	* @return VkResult of the queue presentation
 	*/
-	VkResult queuePresent(VkQueue queue, uint32_t imageIndex, VkSemaphore waitSemaphore = VK_NULL_HANDLE);
+	VkResult queuePresent(VkQueue queue, uint32_t imageIndex, VkSemaphore waitSemaphore = VK_NULL_HANDLE, void* pNext = nullptr);
 	VkResult getSurfaceCaps(VkSurfaceCapabilitiesKHR* surfCaps);
 	/* Free all Vulkan resources acquired by the swapchain */
 	void cleanup();

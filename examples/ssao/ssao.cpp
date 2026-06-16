@@ -8,6 +8,109 @@
 
 #include "vulkanexamplebase.h"
 #include "VulkanglTFModel.h"
+#include <chrono>
+
+// Fallback definitions for VK_EXT_present_timing if not in headers
+#ifndef VK_EXT_present_timing
+#define VK_EXT_present_timing 1
+#define VK_EXT_PRESENT_TIMING_SPEC_VERSION 3
+#define VK_EXT_PRESENT_TIMING_EXTENSION_NAME "VK_EXT_present_timing"
+
+#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT (VkStructureType)1000209000
+#define VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT (VkStructureType)1000209001
+#define VK_STRUCTURE_TYPE_PRESENT_TIMING_INFO_EXT (VkStructureType)1000209002
+#define VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_INFO_EXT (VkStructureType)1000209004
+#define VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_PROPERTIES_EXT (VkStructureType)1000209005
+#define VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_EXT (VkStructureType)1000209006
+#define VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT (VkStructureType)1000209007
+#define VK_STRUCTURE_TYPE_SWAPCHAIN_TIMING_PROPERTIES_EXT (VkStructureType)1000209008
+
+#define VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT 0x00000001
+typedef VkFlags VkPresentStageFlagsEXT;
+typedef VkFlags VkPastPresentationTimingFlagsEXT;
+
+typedef struct VkPhysicalDevicePresentTimingFeaturesEXT {
+    VkStructureType    sType;
+    void*              pNext;
+    VkBool32           presentTiming;
+    VkBool32           presentAtAbsoluteTime;
+    VkBool32           presentAtRelativeTime;
+} VkPhysicalDevicePresentTimingFeaturesEXT;
+
+typedef struct VkSwapchainTimingPropertiesEXT {
+    VkStructureType    sType;
+    void*              pNext;
+    uint64_t           refreshDuration;
+} VkSwapchainTimingPropertiesEXT;
+
+typedef struct VkSwapchainTimeDomainPropertiesEXT {
+    VkStructureType    sType;
+    void*              pNext;
+    uint32_t           timeDomainCount;
+    VkTimeDomainKHR*   pTimeDomains;
+    uint64_t*          pTimeDomainIds;
+} VkSwapchainTimeDomainPropertiesEXT;
+
+typedef union VkPresentTimeEXT {
+    uint64_t    targetPresentTime;
+    uint64_t    presentDuration;
+} VkPresentTimeEXT;
+
+typedef struct VkPresentTimingInfoEXT {
+    VkStructureType           sType;
+    const void*               pNext;
+    VkPresentTimeEXT          time;
+    uint64_t                  timeDomainId;
+    VkPresentStageFlagsEXT    presentStageQueries;
+    VkPresentStageFlagsEXT    targetPresentStage;
+    VkBool32                  presentAtRelativeTime;
+    VkBool32                  presentAtNearestRefreshCycle;
+} VkPresentTimingInfoEXT;
+
+typedef struct VkPresentTimingsInfoEXT {
+    VkStructureType                  sType;
+    const void*                      pNext;
+    uint32_t                         swapchainCount;
+    const VkPresentTimingInfoEXT*    pTimingInfos;
+} VkPresentTimingsInfoEXT;
+
+typedef struct VkPastPresentationTimingInfoEXT {
+    VkStructureType                     sType;
+    const void*                         pNext;
+    VkPastPresentationTimingFlagsEXT    flags;
+    VkSwapchainKHR                      swapchain;
+} VkPastPresentationTimingInfoEXT;
+
+typedef struct VkPresentStageTimeEXT {
+    VkPresentStageFlagsEXT    stage;
+    uint64_t                  time;
+} VkPresentStageTimeEXT;
+
+typedef struct VkPastPresentationTimingEXT {
+    VkStructureType           sType;
+    void*                     pNext;
+    uint64_t                  presentId;
+    uint32_t                  presentStageCount;
+    VkPresentStageTimeEXT*    pPresentStages;
+    VkTimeDomainKHR           timeDomain;
+    uint64_t                  timeDomainId;
+    VkBool32                  reportComplete;
+} VkPastPresentationTimingEXT;
+
+typedef struct VkPastPresentationTimingPropertiesEXT {
+    VkStructureType                 sType;
+    void*                           pNext;
+    uint64_t                        timingPropertiesCounter;
+    uint64_t                        timeDomainsCounter;
+    uint32_t                        presentationTimingCount;
+    VkPastPresentationTimingEXT*    pPresentationTimings;
+} VkPastPresentationTimingPropertiesEXT;
+
+typedef VkResult (VKAPI_PTR *PFN_vkSetSwapchainPresentTimingQueueSizeEXT)(VkDevice device, VkSwapchainKHR swapchain, uint32_t size);
+typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimingPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, uint64_t* pSwapchainTimingPropertiesCounter, VkSwapchainTimingPropertiesEXT* pSwapchainTimingProperties);
+typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimeDomainPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, uint64_t* pTimeDomainsCounter, VkSwapchainTimeDomainPropertiesEXT* pSwapchainTimeDomainProperties);
+typedef VkResult (VKAPI_PTR *PFN_vkGetPastPresentationTimingEXT)(VkDevice device, const VkPastPresentationTimingInfoEXT* pPastPresentationTimingInfo, VkPastPresentationTimingPropertiesEXT* pPastPresentationTimingProperties);
+#endif
 
 #define SSAO_KERNEL_SIZE 256
 #define SSAO_RADIUS 0.3f
@@ -118,6 +221,81 @@ public:
 	VkSampler colorSampler;
 	bool autoRotate = true;
 
+	bool presentTimingSupported = false;
+	bool presentTimingCap = true;
+
+	VkPhysicalDevicePresentTimingFeaturesEXT presentTimingFeatures{};
+	VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures{};
+
+	PFN_vkGetSwapchainTimingPropertiesEXT fpGetSwapchainTimingPropertiesEXT{ nullptr };
+	PFN_vkGetPastPresentationTimingEXT fpGetPastPresentationTimingEXT{ nullptr };
+	PFN_vkGetSwapchainTimeDomainPropertiesEXT fpGetSwapchainTimeDomainPropertiesEXT{ nullptr };
+
+	uint64_t refreshDurationNs = 0;
+	uint64_t targetIPD = 0;
+	uint64_t monotonicTimeDomainId = 0;
+	bool timeDomainFound = false;
+
+	uint64_t nextPresentId = 1;
+	uint64_t prevDesiredPresentTime = 0;
+
+	uint64_t getTimeInNanoseconds()
+	{
+		auto now = std::chrono::steady_clock::now();
+		return std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+	}
+
+	void consumeTimingData()
+	{
+		VkPastPresentationTimingInfoEXT pastInfo{};
+		pastInfo.sType = VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_INFO_EXT;
+		pastInfo.swapchain = swapChain.swapChain;
+
+		VkPastPresentationTimingPropertiesEXT properties{};
+		properties.sType = VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_PROPERTIES_EXT;
+
+		VkResult res = fpGetPastPresentationTimingEXT(device, &pastInfo, &properties);
+		if (res == VK_SUCCESS && properties.presentationTimingCount > 0) {
+			std::vector<VkPastPresentationTimingEXT> timings(properties.presentationTimingCount);
+			std::vector<std::vector<VkPresentStageTimeEXT>> stageTimings(properties.presentationTimingCount, std::vector<VkPresentStageTimeEXT>(8));
+			
+			for (uint32_t i = 0; i < properties.presentationTimingCount; i++) {
+				timings[i].sType = VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_EXT;
+				timings[i].presentStageCount = 8;
+				timings[i].pPresentStages = stageTimings[i].data();
+			}
+			properties.pPresentationTimings = timings.data();
+
+			res = fpGetPastPresentationTimingEXT(device, &pastInfo, &properties);
+			if (res == VK_SUCCESS) {
+				bool calibrate_next = false;
+				uint64_t last_actual = 0;
+				uint64_t last_present_id = 0;
+
+				for (uint32_t i = 0; i < properties.presentationTimingCount; i++) {
+					uint64_t actual = 0;
+					for (uint32_t j = 0; j < timings[i].presentStageCount; j++) {
+						if (timings[i].pPresentStages[j].stage & VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT) {
+							actual = timings[i].pPresentStages[j].time;
+							break;
+						}
+					}
+
+					if (actual == 0) continue;
+
+					last_actual = actual;
+					last_present_id = timings[i].presentId;
+					calibrate_next = true;
+				}
+
+				if (calibrate_next && last_actual != 0) {
+					int64_t frames_in_flight = nextPresentId - last_present_id;
+					prevDesiredPresentTime = last_actual + ((frames_in_flight - 1) * targetIPD);
+				}
+			}
+		}
+	}
+
 	VulkanExample() : VulkanExampleBase()
 	{
 		title = "Screen space ambient occlusion";
@@ -175,6 +353,29 @@ public:
 	void getEnabledFeatures()
 	{
 		enabledFeatures.samplerAnisotropy = deviceFeatures.samplerAnisotropy;
+	}
+
+	void getEnabledExtensions()
+	{
+		if (vulkanDevice->extensionSupported(VK_EXT_PRESENT_TIMING_EXTENSION_NAME) &&
+			vulkanDevice->extensionSupported(VK_KHR_PRESENT_ID_EXTENSION_NAME)) 
+		{
+			enabledDeviceExtensions.push_back(VK_EXT_PRESENT_TIMING_EXTENSION_NAME);
+			enabledDeviceExtensions.push_back(VK_KHR_PRESENT_ID_EXTENSION_NAME);
+
+			presentTimingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
+			presentTimingFeatures.presentTiming = VK_TRUE;
+			presentTimingFeatures.presentAtAbsoluteTime = VK_TRUE;
+
+			presentIdFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+			presentIdFeatures.presentId = VK_TRUE;
+
+			presentTimingFeatures.pNext = deviceCreatepNextChain;
+			presentIdFeatures.pNext = &presentTimingFeatures;
+			deviceCreatepNextChain = &presentIdFeatures;
+			
+			presentTimingSupported = true;
+		}
 	}
 
 	// Create a frame buffer attachment
@@ -920,6 +1121,62 @@ public:
 		setupDescriptors();
 		preparePipelines();
 		buildCommandBuffers();
+
+		if (presentTimingSupported) {
+			fpGetSwapchainTimingPropertiesEXT = reinterpret_cast<PFN_vkGetSwapchainTimingPropertiesEXT>(vkGetDeviceProcAddr(device, "vkGetSwapchainTimingPropertiesEXT"));
+			fpGetPastPresentationTimingEXT = reinterpret_cast<PFN_vkGetPastPresentationTimingEXT>(vkGetDeviceProcAddr(device, "vkGetPastPresentationTimingEXT"));
+			fpGetSwapchainTimeDomainPropertiesEXT = reinterpret_cast<PFN_vkGetSwapchainTimeDomainPropertiesEXT>(vkGetDeviceProcAddr(device, "vkGetSwapchainTimeDomainPropertiesEXT"));
+
+			if (!fpGetSwapchainTimingPropertiesEXT || !fpGetPastPresentationTimingEXT || !fpGetSwapchainTimeDomainPropertiesEXT) {
+				presentTimingSupported = false;
+			}
+		}
+
+		if (presentTimingSupported) {
+			uint64_t timingPropsCounter = 0;
+			VkSwapchainTimingPropertiesEXT timingProps{};
+			timingProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIMING_PROPERTIES_EXT;
+			
+			VkResult timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingPropsCounter, nullptr);
+			if (timingRes == VK_SUCCESS && timingPropsCounter > 0) {
+				timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingPropsCounter, &timingProps);
+				if (timingRes == VK_SUCCESS) {
+					refreshDurationNs = timingProps.refreshDuration;
+				}
+			}
+			
+			if (refreshDurationNs == 0) {
+				refreshDurationNs = 16666666;
+			}
+			
+			targetIPD = 1000000000 / 30;
+
+			uint64_t domainCount = 0;
+			VkSwapchainTimeDomainPropertiesEXT timeDomainProps{};
+			timeDomainProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT;
+			
+			VkResult domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &domainCount, nullptr);
+			if (domainRes == VK_SUCCESS && domainCount > 0) {
+				std::vector<VkTimeDomainKHR> domains(domainCount);
+				std::vector<uint64_t> ids(domainCount);
+				
+				timeDomainProps.timeDomainCount = (uint32_t)domainCount;
+				timeDomainProps.pTimeDomains = domains.data();
+				timeDomainProps.pTimeDomainIds = ids.data();
+				
+				domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &domainCount, &timeDomainProps);
+				if (domainRes == VK_SUCCESS) {
+					for (uint32_t i = 0; i < domainCount; i++) {
+						if (domains[i] == VK_TIME_DOMAIN_CLOCK_MONOTONIC_KHR) {
+							monotonicTimeDomainId = ids[i];
+							timeDomainFound = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+
 		prepared = true;
 	}
 
@@ -929,7 +1186,41 @@ public:
 		submitInfo.commandBufferCount = 1;
 		submitInfo.pCommandBuffers = &drawCmdBuffers[currentBuffer];
 		VK_CHECK_RESULT(vkQueueSubmit(queue, 1, &submitInfo, VK_NULL_HANDLE));
-		VulkanExampleBase::submitFrame();
+
+		if (presentTimingSupported && presentTimingCap) {
+			consumeTimingData();
+			
+			VkPresentTimingInfoEXT timingInfo{};
+			timingInfo.sType = VK_STRUCTURE_TYPE_PRESENT_TIMING_INFO_EXT;
+			timingInfo.timeDomainId = monotonicTimeDomainId;
+			timingInfo.presentStageQueries = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
+			timingInfo.targetPresentStage = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
+			
+			if (prevDesiredPresentTime == 0) {
+				uint64_t curtime = getTimeInNanoseconds();
+				prevDesiredPresentTime = curtime + (targetIPD / 2);
+			} else {
+				prevDesiredPresentTime += targetIPD;
+			}
+			
+			timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
+			
+			VkPresentTimingsInfoEXT timingsInfo{};
+			timingsInfo.sType = VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT;
+			timingsInfo.swapchainCount = 1;
+			timingsInfo.pTimingInfos = &timingInfo;
+			
+			VkPresentIdKHR presentIdInfo{};
+			presentIdInfo.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+			presentIdInfo.pNext = &timingsInfo;
+			presentIdInfo.swapchainCount = 1;
+			presentIdInfo.pPresentIds = &nextPresentId;
+			
+			VulkanExampleBase::submitFrame(&presentIdInfo);
+			nextPresentId++;
+		} else {
+			VulkanExampleBase::submitFrame(nullptr);
+		}
 	}
 
 	virtual void render()
@@ -938,7 +1229,7 @@ public:
 			return;
 		}
 		if (autoRotate) {
-			camera.rotate(glm::vec3(0.0f, frameTimer * 50.0f, 0.0f));
+			camera.rotate(glm::vec3(0.0f, frameTimer * 10.0f, 0.0f));
 		}
 		updateUniformBufferMatrices();
 		updateUniformBufferSSAOParams();
@@ -953,6 +1244,13 @@ public:
 			overlay->checkBox("SSAO pass only", &uboSSAOParams.ssaoOnly);
 			overlay->sliderInt("Sample count", &uboSSAOParams.sampleCount, 1, SSAO_KERNEL_SIZE);
 			overlay->checkBox("Auto rotate camera", &autoRotate);
+			if (presentTimingSupported) {
+				if (overlay->checkBox("30 FPS present timing cap", &presentTimingCap)) {
+					if (!presentTimingCap) {
+						prevDesiredPresentTime = 0;
+					}
+				}
+			}
 		}
 	}
 };
