@@ -1160,12 +1160,9 @@ public:
 			VkSwapchainTimingPropertiesEXT timingProps{};
 			timingProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIMING_PROPERTIES_EXT;
 			
-			VkResult timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, nullptr, &timingPropsCounter);
-			if (timingRes == VK_SUCCESS && timingPropsCounter > 0) {
-				timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingProps, &timingPropsCounter);
-				if (timingRes == VK_SUCCESS) {
-					refreshDurationNs = timingProps.refreshDuration;
-				}
+			VkResult timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingProps, &timingPropsCounter);
+			if (timingRes == VK_SUCCESS) {
+				refreshDurationNs = timingProps.refreshDuration;
 			}
 			
 			if (refreshDurationNs == 0) {
@@ -1177,13 +1174,17 @@ public:
 			uint64_t domainCount = 0;
 			VkSwapchainTimeDomainPropertiesEXT timeDomainProps{};
 			timeDomainProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT;
+			timeDomainProps.timeDomainCount = 0;
+			timeDomainProps.pTimeDomains = nullptr;
+			timeDomainProps.pTimeDomainIds = nullptr;
 			
-			VkResult domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, nullptr, &domainCount);
-			if (domainRes == VK_SUCCESS && domainCount > 0) {
-				std::vector<VkTimeDomainKHR> domains(domainCount);
-				std::vector<uint64_t> ids(domainCount);
+			VkResult domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &timeDomainProps, &domainCount);
+			if ((domainRes == VK_SUCCESS || domainRes == VK_INCOMPLETE) && timeDomainProps.timeDomainCount > 0) {
+				uint32_t count = timeDomainProps.timeDomainCount;
+				std::vector<VkTimeDomainKHR> domains(count);
+				std::vector<uint64_t> ids(count);
 				
-				timeDomainProps.timeDomainCount = (uint32_t)domainCount;
+				timeDomainProps.timeDomainCount = count;
 				timeDomainProps.pTimeDomains = domains.data();
 				timeDomainProps.pTimeDomainIds = ids.data();
 				
