@@ -107,8 +107,8 @@ typedef struct VkPastPresentationTimingPropertiesEXT {
 } VkPastPresentationTimingPropertiesEXT;
 
 typedef VkResult (VKAPI_PTR *PFN_vkSetSwapchainPresentTimingQueueSizeEXT)(VkDevice device, VkSwapchainKHR swapchain, uint32_t size);
-typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimingPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, uint64_t* pSwapchainTimingPropertiesCounter, VkSwapchainTimingPropertiesEXT* pSwapchainTimingProperties);
-typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimeDomainPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, uint64_t* pTimeDomainsCounter, VkSwapchainTimeDomainPropertiesEXT* pSwapchainTimeDomainProperties);
+typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimingPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, VkSwapchainTimingPropertiesEXT* pSwapchainTimingProperties, uint64_t* pSwapchainTimingPropertiesCounter);
+typedef VkResult (VKAPI_PTR *PFN_vkGetSwapchainTimeDomainPropertiesEXT)(VkDevice device, VkSwapchainKHR swapchain, VkSwapchainTimeDomainPropertiesEXT* pSwapchainTimeDomainProperties, uint64_t* pTimeDomainsCounter);
 typedef VkResult (VKAPI_PTR *PFN_vkGetPastPresentationTimingEXT)(VkDevice device, const VkPastPresentationTimingInfoEXT* pPastPresentationTimingInfo, VkPastPresentationTimingPropertiesEXT* pPastPresentationTimingProperties);
 #endif
 
@@ -1160,9 +1160,9 @@ public:
 			VkSwapchainTimingPropertiesEXT timingProps{};
 			timingProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIMING_PROPERTIES_EXT;
 			
-			VkResult timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingPropsCounter, nullptr);
+			VkResult timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, nullptr, &timingPropsCounter);
 			if (timingRes == VK_SUCCESS && timingPropsCounter > 0) {
-				timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingPropsCounter, &timingProps);
+				timingRes = fpGetSwapchainTimingPropertiesEXT(device, swapChain.swapChain, &timingProps, &timingPropsCounter);
 				if (timingRes == VK_SUCCESS) {
 					refreshDurationNs = timingProps.refreshDuration;
 				}
@@ -1178,7 +1178,7 @@ public:
 			VkSwapchainTimeDomainPropertiesEXT timeDomainProps{};
 			timeDomainProps.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT;
 			
-			VkResult domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &domainCount, nullptr);
+			VkResult domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, nullptr, &domainCount);
 			if (domainRes == VK_SUCCESS && domainCount > 0) {
 				std::vector<VkTimeDomainKHR> domains(domainCount);
 				std::vector<uint64_t> ids(domainCount);
@@ -1187,7 +1187,7 @@ public:
 				timeDomainProps.pTimeDomains = domains.data();
 				timeDomainProps.pTimeDomainIds = ids.data();
 				
-				domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &domainCount, &timeDomainProps);
+				domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &timeDomainProps, &domainCount);
 				if (domainRes == VK_SUCCESS) {
 					for (uint32_t i = 0; i < domainCount; i++) {
 						if (domains[i] == VK_TIME_DOMAIN_CLOCK_MONOTONIC_KHR) {
