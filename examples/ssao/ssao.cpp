@@ -258,6 +258,7 @@ public:
 	uint64_t targetIPD = 0;
 	uint64_t monotonicTimeDomainId = 0;
 	bool timeDomainFound = false;
+	bool useMonotonicCpuClock = false;
 
 	uint64_t nextPresentId = 1;
 	uint64_t prevDesiredPresentTime = 0;
@@ -399,6 +400,16 @@ public:
 #if defined(__ANDROID__)
 			LOGI("Present Timing: physical device supports timing=%d, absoluteTime=%d, relativeTime=%d",
 				timingFeatures.presentTiming, timingFeatures.presentAtAbsoluteTime, timingFeatures.presentAtRelativeTime);
+
+			uint32_t extCount = 0;
+			vkEnumerateDeviceExtensionProperties(vulkanDevice->physicalDevice, nullptr, &extCount, nullptr);
+			if (extCount > 0) {
+				std::vector<VkExtensionProperties> extensions(extCount);
+				vkEnumerateDeviceExtensionProperties(vulkanDevice->physicalDevice, nullptr, &extCount, extensions.data());
+				for (const auto& ext : extensions) {
+					LOGI("Supported Device Extension: %s", ext.extensionName);
+				}
+			}
 #endif
 
 			presentTimingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
@@ -1206,11 +1217,24 @@ public:
 				domainRes = fpGetSwapchainTimeDomainPropertiesEXT(device, swapChain.swapChain, &timeDomainProps, &domainCount);
 				if (domainRes == VK_SUCCESS) {
 					for (uint32_t i = 0; i < domainCount; i++) {
+#if defined(__ANDROID__)
+						LOGI("Present Timing: supported domain[%d]: enum=%d, id=%lld", i, (int)domains[i], (long long)ids[i]);
+#endif
 						if (domains[i] == VK_TIME_DOMAIN_CLOCK_MONOTONIC_KHR) {
 							monotonicTimeDomainId = ids[i];
 							timeDomainFound = true;
+							useMonotonicCpuClock = true;
 							break;
 						}
+					}
+					
+					if (!timeDomainFound && domainCount > 0) {
+						monotonicTimeDomainId = ids[0];
+						timeDomainFound = true;
+						useMonotonicCpuClock = false;
+#if defined(__ANDROID__)
+						LOGI("Present Timing: Monotonic clock not found, fallback to domain[0]: enum=%d, id=%lld", (int)domains[0], (long long)ids[0]);
+#endif
 					}
 				}
 			}
@@ -1218,9 +1242,9 @@ public:
 			LOGI("Present Timing: supported=true, refreshDuration=%lld", (long long)refreshDurationNs);
 			LOGI("Present Timing: domainCount=%d", (int)timeDomainProps.timeDomainCount);
 			if (timeDomainFound) {
-				LOGI("Present Timing: Monotonic time domain ID found: %lld", (long long)monotonicTimeDomainId);
+				LOGI("Present Timing: Active time domain ID: %lld (useMonotonicCpuClock=%d)", (long long)monotonicTimeDomainId, (int)useMonotonicCpuClock);
 			} else {
-				LOGW("Present Timing: Monotonic time domain ID NOT found!");
+				LOGW("Present Timing: No time domain found!");
 			}
 #endif
 		}
@@ -1245,24 +1269,35 @@ public:
 			timingInfo.targetPresentStage = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
 			
 			if (prevDesiredPresentTime == 0) {
-				uint64_t curtime = getTimeInNanoseconds();
-				prevDesiredPresentTime = curtime + (targetIPD / 2);
+				if (useMonotonicCpuClock) {
+					uint64_t curtime = getTimeInNanoseconds();
+					prevDesiredPresentTime = curtime + (targetIPD / 2);
+					timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
 #if defined(__ANDROID__)
-				LOGI("Present Timing: first present. curtime=%lld, target=%lld", (long long)curtime, (long long)prevDesiredPresentTime);
+					LOGI("Present Timing: first present (CPU clock). curtime=%lld, target=%lld", (long long)curtime, (long long)prevDesiredPresentTime);
 #endif
+				} else {
+					timingInfo.time.targetPresentTime = 0;
+#if defined(__ANDROID__)
+					LOGI("Present Timing: first present (Local clock fallback, targetPresentTime=0)");
+#endif
+				}
 			} else {
 				prevDesiredPresentTime += targetIPD;
+				timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
 			}
-			
-			timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
 			
 #if defined(__ANDROID__)
 			static uint32_t frameCount = 0;
 			if (frameCount++ % 60 == 0) {
+				uint64_t diff = 0;
+				if (useMonotonicCpuClock) {
+					diff = timingInfo.time.targetPresentTime - getTimeInNanoseconds();
+				}
 				LOGI("Present Timing: frame %d, targetPresentTime=%lld, diff_from_now=%lld, domainId=%lld", 
 					frameCount, 
 					(long long)timingInfo.time.targetPresentTime, 
-					(long long)(timingInfo.time.targetPresentTime - getTimeInNanoseconds()),
+					(long long)diff,
 					(long long)monotonicTimeDomainId);
 			}
 #endif
