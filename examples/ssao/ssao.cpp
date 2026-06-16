@@ -51,20 +51,16 @@ typedef struct VkSwapchainTimeDomainPropertiesEXT {
     uint64_t*          pTimeDomainIds;
 } VkSwapchainTimeDomainPropertiesEXT;
 
-typedef union VkPresentTimeEXT {
-    uint64_t    targetPresentTime;
-    uint64_t    presentDuration;
-} VkPresentTimeEXT;
+typedef VkFlags VkPresentTimingInfoFlagsEXT;
 
 typedef struct VkPresentTimingInfoEXT {
-    VkStructureType           sType;
-    const void*               pNext;
-    VkPresentTimeEXT          time;
-    uint64_t                  timeDomainId;
-    VkPresentStageFlagsEXT    presentStageQueries;
-    VkPresentStageFlagsEXT    targetPresentStage;
-    VkBool32                  presentAtRelativeTime;
-    VkBool32                  presentAtNearestRefreshCycle;
+    VkStructureType                sType;
+    const void*                    pNext;
+    VkPresentTimingInfoFlagsEXT    flags;
+    uint64_t                       targetTime;
+    uint64_t                       timeDomainId;
+    VkPresentStageFlagsEXT         presentStageQueries;
+    VkPresentStageFlagsEXT         targetTimeDomainPresentStage;
 } VkPresentTimingInfoEXT;
 
 typedef struct VkPresentTimingsInfoEXT {
@@ -90,6 +86,7 @@ typedef struct VkPastPresentationTimingEXT {
     VkStructureType           sType;
     void*                     pNext;
     uint64_t                  presentId;
+    uint64_t                  targetTime;
     uint32_t                  presentStageCount;
     VkPresentStageTimeEXT*    pPresentStages;
     VkTimeDomainKHR           timeDomain;
@@ -388,8 +385,12 @@ public:
 			enabledDeviceExtensions.push_back(VK_KHR_PRESENT_ID_2_EXTENSION_NAME);
 
 			// Query supported features
+			VkPhysicalDevicePresentId2FeaturesKHR presentId2Support{};
+			presentId2Support.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR;
+
 			VkPhysicalDevicePresentTimingFeaturesEXT timingFeatures{};
 			timingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT;
+			timingFeatures.pNext = &presentId2Support;
 			
 			VkPhysicalDeviceFeatures2 features2{};
 			features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
@@ -398,8 +399,9 @@ public:
 			vkGetPhysicalDeviceFeatures2(vulkanDevice->physicalDevice, &features2);
 
 #if defined(__ANDROID__)
-			LOGI("Present Timing: physical device supports timing=%d, absoluteTime=%d, relativeTime=%d",
-				timingFeatures.presentTiming, timingFeatures.presentAtAbsoluteTime, timingFeatures.presentAtRelativeTime);
+			LOGI("Present Timing: physical device supports timing=%d, absoluteTime=%d, relativeTime=%d, presentId2=%d",
+				timingFeatures.presentTiming, timingFeatures.presentAtAbsoluteTime, timingFeatures.presentAtRelativeTime,
+				presentId2Support.presentId2);
 
 			uint32_t extCount = 0;
 			vkEnumerateDeviceExtensionProperties(vulkanDevice->physicalDevice, nullptr, &extCount, nullptr);
@@ -1266,25 +1268,25 @@ public:
 			timingInfo.sType = VK_STRUCTURE_TYPE_PRESENT_TIMING_INFO_EXT;
 			timingInfo.timeDomainId = monotonicTimeDomainId;
 			timingInfo.presentStageQueries = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
-			timingInfo.targetPresentStage = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
+			timingInfo.targetTimeDomainPresentStage = VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT;
 			
 			if (prevDesiredPresentTime == 0) {
 				if (useMonotonicCpuClock) {
 					uint64_t curtime = getTimeInNanoseconds();
 					prevDesiredPresentTime = curtime + (targetIPD / 2);
-					timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
+					timingInfo.targetTime = prevDesiredPresentTime - (refreshDurationNs / 2);
 #if defined(__ANDROID__)
 					LOGI("Present Timing: first present (CPU clock). curtime=%lld, target=%lld", (long long)curtime, (long long)prevDesiredPresentTime);
 #endif
 				} else {
-					timingInfo.time.targetPresentTime = 0;
+					timingInfo.targetTime = 0;
 #if defined(__ANDROID__)
 					LOGI("Present Timing: first present (Local clock fallback, targetPresentTime=0)");
 #endif
 				}
 			} else {
 				prevDesiredPresentTime += targetIPD;
-				timingInfo.time.targetPresentTime = prevDesiredPresentTime - (refreshDurationNs / 2);
+				timingInfo.targetTime = prevDesiredPresentTime - (refreshDurationNs / 2);
 			}
 			
 #if defined(__ANDROID__)
@@ -1292,11 +1294,11 @@ public:
 			if (frameCount++ % 60 == 0) {
 				uint64_t diff = 0;
 				if (useMonotonicCpuClock) {
-					diff = timingInfo.time.targetPresentTime - getTimeInNanoseconds();
+					diff = timingInfo.targetTime - getTimeInNanoseconds();
 				}
 				LOGI("Present Timing: frame %d, targetPresentTime=%lld, diff_from_now=%lld, domainId=%lld", 
 					frameCount, 
-					(long long)timingInfo.time.targetPresentTime, 
+					(long long)timingInfo.targetTime, 
 					(long long)diff,
 					(long long)monotonicTimeDomainId);
 			}
