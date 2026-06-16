@@ -35,6 +35,7 @@ private:
 	VkPhysicalDevice physicalDevice{ VK_NULL_HANDLE };
 	VkSurfaceKHR surface{ VK_NULL_HANDLE };
 public:
+	VkSurfaceKHR getSurface() const { return surface; }
 	VkFormat colorFormat{};
 	VkColorSpaceKHR colorSpace{};
 	VkSwapchainKHR swapChain{ VK_NULL_HANDLE };

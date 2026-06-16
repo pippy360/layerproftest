@@ -29,6 +29,17 @@
 typedef VkFlags VkPresentStageFlagsEXT;
 typedef VkFlags VkPastPresentationTimingFlagsEXT;
 
+#define VK_STRUCTURE_TYPE_PRESENT_TIMING_SURFACE_CAPABILITIES_EXT (VkStructureType)1000208002
+
+typedef struct VkPresentTimingSurfaceCapabilitiesEXT {
+    VkStructureType           sType;
+    void*                     pNext;
+    VkBool32                  presentTimingSupported;
+    VkBool32                  presentAtAbsoluteTimeSupported;
+    VkBool32                  presentAtRelativeTimeSupported;
+    VkPresentStageFlagsEXT    presentStageQueries;
+} VkPresentTimingSurfaceCapabilitiesEXT;
+
 typedef struct VkPhysicalDevicePresentTimingFeaturesEXT {
     VkStructureType    sType;
     void*              pNext;
@@ -250,6 +261,7 @@ public:
 	PFN_vkGetSwapchainTimingPropertiesEXT fpGetSwapchainTimingPropertiesEXT{ nullptr };
 	PFN_vkGetPastPresentationTimingEXT fpGetPastPresentationTimingEXT{ nullptr };
 	PFN_vkGetSwapchainTimeDomainPropertiesEXT fpGetSwapchainTimeDomainPropertiesEXT{ nullptr };
+	PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR fpGetPhysicalDeviceSurfaceCapabilities2KHR{ nullptr };
 
 	uint64_t refreshDurationNs = 0;
 	uint64_t targetIPD = 0;
@@ -1196,8 +1208,9 @@ public:
 			fpGetSwapchainTimingPropertiesEXT = reinterpret_cast<PFN_vkGetSwapchainTimingPropertiesEXT>(vkGetDeviceProcAddr(device, "vkGetSwapchainTimingPropertiesEXT"));
 			fpGetPastPresentationTimingEXT = reinterpret_cast<PFN_vkGetPastPresentationTimingEXT>(vkGetDeviceProcAddr(device, "vkGetPastPresentationTimingEXT"));
 			fpGetSwapchainTimeDomainPropertiesEXT = reinterpret_cast<PFN_vkGetSwapchainTimeDomainPropertiesEXT>(vkGetDeviceProcAddr(device, "vkGetSwapchainTimeDomainPropertiesEXT"));
+			fpGetPhysicalDeviceSurfaceCapabilities2KHR = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR>(vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceSurfaceCapabilities2KHR"));
 
-			if (!fpGetSwapchainTimingPropertiesEXT || !fpGetPastPresentationTimingEXT || !fpGetSwapchainTimeDomainPropertiesEXT) {
+			if (!fpGetSwapchainTimingPropertiesEXT || !fpGetPastPresentationTimingEXT || !fpGetSwapchainTimeDomainPropertiesEXT || !fpGetPhysicalDeviceSurfaceCapabilities2KHR) {
 				presentTimingSupported = false;
 			}
 		}
@@ -1216,6 +1229,28 @@ public:
 				refreshDurationNs = 16666666;
 			}
 			
+			// Query surface timing capabilities
+			VkPresentTimingSurfaceCapabilitiesEXT timingCaps{};
+			timingCaps.sType = VK_STRUCTURE_TYPE_PRESENT_TIMING_SURFACE_CAPABILITIES_EXT;
+			
+			VkSurfaceCapabilities2KHR caps2{};
+			caps2.sType = VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR;
+			caps2.pNext = &timingCaps;
+			
+			VkPhysicalDeviceSurfaceInfo2KHR surfaceInfo{};
+			surfaceInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR;
+			surfaceInfo.surface = swapChain.getSurface();
+			
+			VkResult capsRes = fpGetPhysicalDeviceSurfaceCapabilities2KHR(vulkanDevice->physicalDevice, &surfaceInfo, &caps2);
+#if defined(__ANDROID__)
+			if (capsRes == VK_SUCCESS) {
+				LOGI("Present Timing Capabilities: supportedPresentStages=%d, absoluteTimeSupport=%d, relativeTimeSupport=%d",
+					(int)timingCaps.presentStageQueries, (int)timingCaps.presentAtAbsoluteTimeSupported, (int)timingCaps.presentAtRelativeTimeSupported);
+			} else {
+				LOGE("Present Timing Capabilities: failed to query surface capabilities! res=%d", capsRes);
+			}
+#endif
+
 			targetIPD = 1000000000 / 30;
 
 			uint64_t domainCount = 0;
